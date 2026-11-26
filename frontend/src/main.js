@@ -7,6 +7,7 @@ import { handoffPage } from './pages/handoff.js';
 import { loginPage } from './pages/login.js';
 import { resultsPage } from './pages/results.js';
 import { runsPage } from './pages/runs.js';
+import { shiftsPage } from './pages/shifts.js';
 import { route } from './router/routes.js';
 import { session, setSession } from './stores/session.js';
 import { loadProfile, resetWorkspace } from './stores/workspace.js';
@@ -15,7 +16,7 @@ import { escapeHtml as e } from './utils/format.js';
 
 const app = document.querySelector('#app');
 document.body.dataset.layout = identity.theme.layout;
-const pages = { datasets: datasetsPage, runs: runsPage, results: resultsPage, handoff: handoffPage };
+const pages = { datasets: datasetsPage, runs: runsPage, results: resultsPage, handoff: handoffPage, shifts: shiftsPage };
 let renderId = 0;
 let timer;
 

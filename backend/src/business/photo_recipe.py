@@ -24,6 +24,8 @@ class Trial:
     day: date
     features: tuple[float, ...]
     measured_s: float | None
+    booth_id: str | None = None
+    registered_at: str | None = None
 
 
 def parse_trials(rows: list[dict]) -> tuple[dict[date, list[Trial]], list[Trial]]:
@@ -40,11 +42,17 @@ def parse_trials(rows: list[dict]) -> tuple[dict[date, list[Trial]], list[Trial]
 
         role = row["sample_role"]
         measured_s = row.get("dry_seconds")
+        booth_id = row.get("booth_id") or row.get("booth") or row.get("亭号") or row.get("相亭编号")
+        registered_at = row.get("first_registered_at") or row.get("registered_at") or row.get("首次登记时间")
         if role == HISTORY and measured_s is None:
             raise ValueError(f"{sample_id} 缺少历史干燥秒数。")
         if role == CANDIDATE and measured_s is not None:
             raise ValueError(f"{sample_id} 的待试机行应留空干燥秒数。")
-        trial = Trial(sample_id, role, day, tuple(float(row[key]) for key in FEATURES), measured_s)
+        trial = Trial(
+            sample_id, role, day, tuple(float(row[key]) for key in FEATURES), measured_s,
+            booth_id=str(booth_id) if booth_id not in (None, "") else None,
+            registered_at=str(registered_at) if registered_at not in (None, "") else None,
+        )
         if role == HISTORY:
             history[day].append(trial)
         elif role == CANDIDATE:

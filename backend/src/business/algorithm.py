@@ -1,6 +1,8 @@
 """Select a Ridge feature subset, then calibrate one-sided dry times."""
 
+import copy
 import math
+from collections.abc import Mapping
 
 import numpy as np
 from sklearn.linear_model import Ridge
@@ -10,6 +12,35 @@ from sklearn.preprocessing import StandardScaler
 from .photo_recipe import (
     INTERACTION_SUBSETS, chronological_split, design, parse_trials, retest_reason, targets,
 )
+from .shift_recipes import plan_booth_recipe
+
+
+def apply_measurement_corrections(rows: list[dict], corrections: Mapping | list | None = None) -> list[dict]:
+    """Return original sample rows with measured dry seconds corrected.
+
+    The sample set and row order are preserved; only current values are replaced.
+    Correction entries may be ``{sample_id: seconds}`` mappings or dictionaries.
+    """
+
+    corrected = copy.deepcopy(rows)
+    by_sample = {str(row.get("sample_id")): row for row in corrected}
+    if isinstance(corrections, Mapping):
+        entries = [{"sample_id": key, "dry_seconds": value} for key, value in corrections.items()]
+    else:
+        entries = list(corrections or [])
+    for entry in entries:
+        sample_id = str(entry.get("sample_id") or entry.get("id"))
+        if sample_id not in by_sample:
+            raise ValueError(f"更正对象 {sample_id} 不属于原样本集合。")
+        value = entry.get("dry_seconds", entry.get("measured_s", entry.get("new_value")))
+        if value is None:
+            raise ValueError(f"{sample_id} 的更正缺少新的实测干燥秒数。")
+        by_sample[sample_id]["dry_seconds"] = float(value)
+    return corrected
+
+
+def reanalyze_original_samples(rows: list[dict], parameter: float, corrections=None) -> dict:
+    return analyze(apply_measurement_corrections(rows, corrections), parameter)
 
 
 def analyze(rows: list[dict], parameter: float) -> dict:
@@ -63,6 +94,43 @@ def analyze(rows: list[dict], parameter: float) -> dict:
         })
     result_rows.sort(key=lambda row: (priority[row["disposition"]], -row["recommended_s"], row["sample_id"]))
     needs_retest = sum(row["disposition"] != "常规试机" for row in result_rows)
+
+    # 可选的亭级校准：CSV/调用方提供 booth_id 时，按亭汇总最近校准残差。
+    # 样本不足不抛错，plan_booth_recipe 会保留试算行并把配方置为 hold。
+    booth_recipes = []
+    booth_ids = sorted({
+        trial.booth_id for trial in (*calibration, *candidates) if trial.booth_id
+    })
+    prediction_by_sample = {
+        trial.sample_id: float(prediction)
+        for trial, prediction in zip(candidates, estimated)
+    }
+    for booth_id in booth_ids:
+        booth_retests = [
+            {
+                "sample_id": trial.sample_id,
+                "booth_id": booth_id,
+                "residual_s": float(error),
+                "measured_s": trial.measured_s,
+                "predicted_s": float(trial.measured_s - error),
+                "first_registered_at": trial.registered_at,
+            }
+            for trial, error in zip(calibration, calibration_errors)
+            if trial.booth_id == booth_id
+        ]
+        booth_candidates = [
+            {"sample_id": trial.sample_id, "booth_id": booth_id,
+             "predicted_s": prediction_by_sample[trial.sample_id]}
+            for trial in candidates if trial.booth_id == booth_id
+        ]
+        if booth_candidates:
+            booth_recipes.append(plan_booth_recipe(
+                booth_id,
+                candidates=booth_candidates,
+                retests=booth_retests,
+                coverage_pct=parameter,
+            ))
+
     winner = "二阶交叉岭回归" if kept else "主效应岭回归"
     kept_label = "、".join(kept) if kept else "无"
 
@@ -77,6 +145,7 @@ def analyze(rows: list[dict], parameter: float) -> dict:
             {"label": "训练 / 选型 / 校准张数", "value": f"{len(train)} / {len(selection)} / {len(calibration)}"},
         ],
         "rows": result_rows,
+        "booth_recipes": booth_recipes,
         "notes": [
             "同一天的历史试纸始终成组，按日期分入训练、选型和校准。各模型只用训练组确定缩放与回归系数。",
             "选型组各方案 MAE（秒）依次为" + "，".join(
@@ -87,3 +156,7 @@ def analyze(rows: list[dict], parameter: float) -> dict:
             "超出单变量训练范围的候选优先返测。建议秒数用于内部试机，带余量超过 35 秒时还需要站点负责人复核节拍。",
         ],
     }
+
+
+recalculate_with_original_samples = reanalyze_original_samples
+correct_and_reanalyze = reanalyze_original_samples

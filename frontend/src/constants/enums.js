@@ -8,4 +8,13 @@ export const auditActions = {
   run_failed: '计算失败',
   review_approve: '签发交接',
   review_hold: '暂缓交接',
+  booth_retest_registered: '登记亭级复测',
+  booth_shift_opened: '登记班次',
+  booth_recipe_created: '生成亭配方',
+  booth_measurement_corrected: '更正实测',
+  booth_recipe_expired: '配方失效',
+  booth_recipe_signed: '签发亭配方',
+  booth_recipe_approve: '签发亭配方',
+  booth_recipe_hold: '暂缓亭配方',
+  booth_batch_committed: '批量提交',
 };

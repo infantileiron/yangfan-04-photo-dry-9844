@@ -223,3 +223,21 @@ tbody tr:hover { background: var(--side); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* 班次亭配方：更正、失效与冻结签发 */
+.grid.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+.form-grid, .recipe-card { display: grid; gap: .75rem; align-content: start; padding: 1rem; border: 1px solid var(--line); background: var(--paper); }
+.form-grid label, .correction-form label { display: grid; gap: .3rem; font-size: .92rem; font-weight: 600; }
+.form-grid input, .form-grid select, .correction-form input, .correction-form select { width: 100%; }
+.recipe-list { display: grid; gap: 1rem; }
+.recipe-card header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.recipe-card h3 { margin: 0; }
+.inline-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.correction-form { display: grid; grid-template-columns: 2fr 1fr auto auto; gap: .7rem; align-items: end; padding-top: .8rem; border-top: 1px solid var(--line); }
+.correction-form .check { display: flex; grid-auto-flow: column; align-items: center; gap: .4rem; font-size: .85rem; white-space: nowrap; }
+.correction-form .check input { width: auto; }
+.warning { color: var(--error); border-inline-start: 3px solid var(--error); padding-inline-start: .65rem; }
+@media (max-width: 900px) {
+  .grid.two { grid-template-columns: 1fr; }
+  .correction-form { grid-template-columns: 1fr; }
+}
